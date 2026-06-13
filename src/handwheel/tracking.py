@@ -1,0 +1,165 @@
+from __future__ import annotations
+
+import math
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+import cv2
+import mediapipe as mp
+
+from handwheel.controls import DriveState
+
+
+HAND_CONNECTIONS = (
+    (0, 1), (1, 2), (2, 3), (3, 4),
+    (0, 5), (5, 6), (6, 7), (7, 8),
+    (5, 9), (9, 10), (10, 11), (11, 12),
+    (9, 13), (13, 14), (14, 15), (15, 16),
+    (13, 17), (17, 18), (18, 19), (19, 20), (0, 17),
+)
+
+
+@dataclass(frozen=True, slots=True)
+class TrackingResult:
+    hand_count: int
+    steering: float | None
+    angle_degrees: float | None
+    drive_state: DriveState
+    gestures: tuple[str, ...]
+
+
+def steering_from_points(
+    left: tuple[float, float],
+    right: tuple[float, float],
+    maximum_angle: float = 45.0,
+) -> tuple[float, float]:
+    angle = math.degrees(math.atan2(right[1] - left[1], right[0] - left[0]))
+    steering = max(-1.0, min(1.0, angle / maximum_angle))
+    return steering, angle
+
+
+def _distance(a, b) -> float:
+    return math.hypot(a.x - b.x, a.y - b.y)
+
+
+def _joint_angle(a, b, c) -> float:
+    first = (a.x - b.x, a.y - b.y)
+    second = (c.x - b.x, c.y - b.y)
+    magnitude = math.hypot(*first) * math.hypot(*second)
+    if magnitude == 0:
+        return 0.0
+    cosine = max(-1.0, min(1.0, (first[0] * second[0] + first[1] * second[1]) / magnitude))
+    return math.degrees(math.acos(cosine))
+
+
+def classify_gesture(landmarks) -> str:
+    """Classify the project gestures independently of hand orientation."""
+
+    wrist = landmarks[0]
+    palm_size = max(_distance(wrist, landmarks[9]), 0.001)
+    thumb_extended = (
+        _joint_angle(landmarks[2], landmarks[3], landmarks[4]) > 145
+        and _distance(landmarks[4], landmarks[5]) > palm_size * 0.65
+    )
+    index_extended = (
+        _joint_angle(landmarks[5], landmarks[6], landmarks[8]) > 150
+        and _distance(wrist, landmarks[8]) > _distance(wrist, landmarks[6]) * 1.25
+    )
+    middle_extended = _distance(wrist, landmarks[12]) > _distance(wrist, landmarks[10]) * 1.2
+    ring_extended = _distance(wrist, landmarks[16]) > _distance(wrist, landmarks[14]) * 1.2
+    pinky_extended = _distance(wrist, landmarks[20]) > _distance(wrist, landmarks[18]) * 1.2
+    other_fingers_folded = not (middle_extended or ring_extended or pinky_extended)
+
+    if index_extended and not thumb_extended and other_fingers_folded:
+        return "BRAKE"
+    if thumb_extended and not index_extended and other_fingers_folded:
+        return "THROTTLE"
+    if not thumb_extended and not index_extended and other_fingers_folded:
+        return "FIST"
+    return "UNKNOWN"
+
+
+def drive_state_from_gestures(gestures: list[str]) -> DriveState:
+    if "BRAKE" in gestures:
+        return DriveState.BRAKE
+    if "THROTTLE" in gestures:
+        return DriveState.THROTTLE
+    return DriveState.COAST
+
+
+class HandTracker:
+    def __init__(self, model_path: str | Path) -> None:
+        model_path = Path(model_path)
+        if not model_path.exists():
+            raise FileNotFoundError(f"Hand tracking model not found: {model_path}")
+
+        options = mp.tasks.vision.HandLandmarkerOptions(
+            base_options=mp.tasks.BaseOptions(model_asset_path=str(model_path)),
+            running_mode=mp.tasks.vision.RunningMode.VIDEO,
+            num_hands=2,
+            min_hand_detection_confidence=0.55,
+            min_hand_presence_confidence=0.55,
+            min_tracking_confidence=0.55,
+        )
+        self.landmarker = mp.tasks.vision.HandLandmarker.create_from_options(options)
+        self.started_at = time.perf_counter()
+        self.last_timestamp_ms = -1
+
+    def process(self, rgb_frame) -> tuple[TrackingResult, list[list[tuple[int, int]]]]:
+        timestamp_ms = int((time.perf_counter() - self.started_at) * 1000)
+        timestamp_ms = max(timestamp_ms, self.last_timestamp_ms + 1)
+        self.last_timestamp_ms = timestamp_ms
+        image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb_frame)
+        result = self.landmarker.detect_for_video(image, timestamp_ms)
+
+        height, width = rgb_frame.shape[:2]
+        hands: list[list[tuple[int, int]]] = []
+        centers: list[tuple[float, float]] = []
+        gestures: list[str] = []
+        for landmarks in result.hand_landmarks:
+            points = [(int(item.x * width), int(item.y * height)) for item in landmarks]
+            hands.append(points)
+            gestures.append(classify_gesture(landmarks))
+            palm_indices = (0, 5, 9, 13, 17)
+            centers.append(
+                (
+                    sum(landmarks[index].x for index in palm_indices) / len(palm_indices),
+                    sum(landmarks[index].y for index in palm_indices) / len(palm_indices),
+                )
+            )
+
+        steering = None
+        angle = None
+        if len(centers) == 2:
+            left, right = sorted(centers, key=lambda point: point[0])
+            steering, angle = steering_from_points(left, right)
+
+        drive_state = drive_state_from_gestures(gestures)
+        return TrackingResult(len(hands), steering, angle, drive_state, tuple(gestures)), hands
+
+    @staticmethod
+    def draw(frame, hands: list[list[tuple[int, int]]]) -> None:
+        for points in hands:
+            for start, end in HAND_CONNECTIONS:
+                cv2.line(frame, points[start], points[end], (54, 214, 199), 2, cv2.LINE_AA)
+            for point in points:
+                cv2.circle(frame, point, 3, (238, 244, 255), -1, cv2.LINE_AA)
+
+        if len(hands) == 2:
+            centers = []
+            for points in hands:
+                palm_indices = (0, 5, 9, 13, 17)
+                centers.append(
+                    (
+                        round(sum(points[index][0] for index in palm_indices) / len(palm_indices)),
+                        round(sum(points[index][1] for index in palm_indices) / len(palm_indices)),
+                    )
+                )
+            left, right = sorted(centers, key=lambda point: point[0])
+            cv2.line(frame, left, right, (255, 191, 91), 4, cv2.LINE_AA)
+            cv2.circle(frame, left, 7, (255, 191, 91), -1, cv2.LINE_AA)
+            cv2.circle(frame, right, 7, (255, 191, 91), -1, cv2.LINE_AA)
+
+    def close(self) -> None:
+        self.landmarker.close()
