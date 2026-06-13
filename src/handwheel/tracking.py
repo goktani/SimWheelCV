@@ -32,8 +32,10 @@ class TrackingResult:
 def steering_from_points(
     left: tuple[float, float],
     right: tuple[float, float],
-    maximum_angle: float = 45.0,
+    maximum_angle: float = 75.0,
 ) -> tuple[float, float]:
+    if maximum_angle <= 0:
+        raise ValueError("maximum angle must be positive")
     angle = math.degrees(math.atan2(right[1] - left[1], right[0] - left[0]))
     steering = max(-1.0, min(1.0, angle / maximum_angle))
     return steering, angle
@@ -41,6 +43,10 @@ def steering_from_points(
 
 def _distance(a, b) -> float:
     return math.hypot(a.x - b.x, a.y - b.y)
+
+
+def _point_distance(a: tuple[float, float], b: tuple[float, float]) -> float:
+    return math.hypot(a[0] - b[0], a[1] - b[1])
 
 
 def _joint_angle(a, b, c) -> float:
@@ -105,6 +111,24 @@ class HandTracker:
         self.landmarker = mp.tasks.vision.HandLandmarker.create_from_options(options)
         self.started_at = time.perf_counter()
         self.last_timestamp_ms = -1
+        self.previous_centers: tuple[tuple[float, float], tuple[float, float]] | None = None
+
+    def _ordered_centers(
+        self, centers: list[tuple[float, float]]
+    ) -> tuple[tuple[float, float], tuple[float, float]]:
+        if len(centers) != 2:
+            raise ValueError("exactly two hand centers are required")
+
+        if self.previous_centers is None:
+            ordered = tuple(sorted(centers, key=lambda point: point[0]))
+        else:
+            previous_first, previous_second = self.previous_centers
+            direct_cost = _point_distance(centers[0], previous_first) + _point_distance(centers[1], previous_second)
+            swapped_cost = _point_distance(centers[1], previous_first) + _point_distance(centers[0], previous_second)
+            ordered = (centers[0], centers[1]) if direct_cost <= swapped_cost else (centers[1], centers[0])
+
+        self.previous_centers = ordered
+        return ordered
 
     def process(self, rgb_frame) -> tuple[TrackingResult, list[list[tuple[int, int]]]]:
         timestamp_ms = int((time.perf_counter() - self.started_at) * 1000)
@@ -132,8 +156,10 @@ class HandTracker:
         steering = None
         angle = None
         if len(centers) == 2:
-            left, right = sorted(centers, key=lambda point: point[0])
+            left, right = self._ordered_centers(centers)
             steering, angle = steering_from_points(left, right)
+        else:
+            self.previous_centers = None
 
         drive_state = drive_state_from_gestures(gestures)
         return TrackingResult(len(hands), steering, angle, drive_state, tuple(gestures)), hands
