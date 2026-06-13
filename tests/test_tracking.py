@@ -63,9 +63,15 @@ class GesturePriorityTests(unittest.TestCase):
 
     def test_throttle_beats_coast(self) -> None:
         self.assertEqual(
-            drive_state_from_gestures(["FIST", "THROTTLE"]),
+            drive_state_from_gestures(["COAST", "THROTTLE"]),
             DriveState.THROTTLE,
         )
+
+    def test_fist_brakes(self) -> None:
+        self.assertEqual(drive_state_from_gestures(["BRAKE"]), DriveState.BRAKE)
+
+    def test_index_gesture_coasts(self) -> None:
+        self.assertEqual(drive_state_from_gestures(["COAST"]), DriveState.COAST)
 
     def test_unknown_gestures_coast(self) -> None:
         self.assertEqual(drive_state_from_gestures(["UNKNOWN"]), DriveState.COAST)

@@ -78,11 +78,11 @@ def classify_gesture(landmarks) -> str:
     other_fingers_folded = not (middle_extended or ring_extended or pinky_extended)
 
     if index_extended and not thumb_extended and other_fingers_folded:
-        return "BRAKE"
+        return "COAST"
     if thumb_extended and not index_extended and other_fingers_folded:
         return "THROTTLE"
     if not thumb_extended and not index_extended and other_fingers_folded:
-        return "FIST"
+        return "BRAKE"
     return "UNKNOWN"
 
 
