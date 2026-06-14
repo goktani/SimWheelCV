@@ -223,3 +223,8 @@ HandWheel is an early functional prototype. Steering and gesture controls are
 usable, but calibration profiles, adjustable sensitivity, analog pedal
 gestures, packaged releases, and broader game compatibility still need further
 development and testing.
+
+## Open Source and License
+
+HandWheel is an open-source project. The source code may be freely used,
+modified, and distributed, including for personal and commercial projects.
