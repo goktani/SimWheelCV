@@ -76,8 +76,8 @@ The DLL is expected at `C:\Program Files\vJoy\x64\vJoyInterface.dll`.
 ## Installation & Running
 
 ```powershell
-git clone https://github.com/<your-username>/<your-repo-name>.git
-cd <your-repo-name>
+git clone https://github.com/goktani/SimWheelCV.git
+cd SimWheelCV
 
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
