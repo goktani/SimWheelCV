@@ -25,6 +25,10 @@ class HidUsage(IntEnum):
     X = 0x30
     Y = 0x31
     Z = 0x32
+    RX = 0x33
+
+
+REQUIRED_AXES = (HidUsage.X, HidUsage.Y, HidUsage.Z)
 
 
 class VJoyDevice:
@@ -39,6 +43,11 @@ class VJoyDevice:
         self._dll: ctypes.WinDLL | None = None
         self._opened = False
         self._axis_ranges: dict[HidUsage, tuple[int, int]] = {}
+        self.button_count: int = 0
+
+    @property
+    def has_rx_axis(self) -> bool:
+        return HidUsage.RX in self._axis_ranges
 
     def _load(self) -> ctypes.WinDLL:
         if os.name != "nt":
@@ -69,6 +78,10 @@ class VJoyDevice:
         dll.GetVJDAxisMax.restype = ctypes.c_bool
         dll.SetAxis.argtypes = [ctypes.c_long, ctypes.c_uint, ctypes.c_uint]
         dll.SetAxis.restype = ctypes.c_bool
+        dll.GetVJDButtonNumber.argtypes = [ctypes.c_uint]
+        dll.GetVJDButtonNumber.restype = ctypes.c_int
+        dll.SetBtn.argtypes = [ctypes.c_bool, ctypes.c_uint, ctypes.c_ubyte]
+        dll.SetBtn.restype = ctypes.c_bool
         return dll
 
     def status(self) -> VJoyStatus:
@@ -92,15 +105,20 @@ class VJoyDevice:
             raise VJoyError(f"Could not acquire vJoy device {self.device_id}")
 
         try:
-            for axis in HidUsage:
+            for axis in REQUIRED_AXES:
                 if not self._dll.GetVJDAxisExist(self.device_id, axis):
                     raise VJoyError(f"vJoy device {self.device_id} does not expose the {axis.name} axis")
                 self._axis_ranges[axis] = self._read_axis_range(axis)
+            if self._dll.GetVJDAxisExist(self.device_id, HidUsage.RX):
+                self._axis_ranges[HidUsage.RX] = self._read_axis_range(HidUsage.RX)
+            button_count = int(self._dll.GetVJDButtonNumber(self.device_id))
+            self.button_count = max(0, button_count)
             self._opened = True
             self.write(NEUTRAL_FRAME)
         except Exception:
             self._dll.RelinquishVJD(self.device_id)
             self._dll = None
+            self.button_count = 0
             raise
 
     def _read_axis_range(self, axis: HidUsage) -> tuple[int, int]:
@@ -132,6 +150,14 @@ class VJoyDevice:
         self._set_axis(HidUsage.X, frame.steering, centered=True)
         self._set_axis(HidUsage.Y, frame.throttle, centered=False)
         self._set_axis(HidUsage.Z, frame.brake, centered=False)
+        if HidUsage.RX in self._axis_ranges:
+            self._set_axis(HidUsage.RX, frame.look_x, centered=True)
+        if self._dll is not None and self.button_count > 0:
+            max_buttons = min(self.button_count, len(frame.buttons))
+            for idx in range(max_buttons):
+                self._dll.SetBtn(bool(frame.buttons[idx]), self.device_id, idx + 1)
+            for idx in range(max_buttons, min(self.button_count, 8)):
+                self._dll.SetBtn(False, self.device_id, idx + 1)
 
     def close(self) -> None:
         if not self._opened or self._dll is None:
@@ -144,6 +170,7 @@ class VJoyDevice:
             self._opened = False
             self._dll = None
             self._axis_ranges.clear()
+            self.button_count = 0
 
     def __enter__(self) -> VJoyDevice:
         self.open()

@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <title>HandWheel - A4 ArUco Direksiyon Sablonu (DICT_4X4_50)</title>
+  <style>
+    @page {
+      size: A4 portrait;
+      margin: 0;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #e9edf3;
+      font-family: "Segoe UI", Arial, sans-serif;
+      color: #191919;
+    }
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: #0b1018;
+      color: #eef4ff;
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+    }
+    .toolbar button {
+      background: #36d6c7;
+      color: #071311;
+      border: 0;
+      border-radius: 6px;
+      padding: 8px 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .page {
+      width: 210mm;
+      height: 297mm;
+      margin: 12mm auto;
+      padding: 10mm 15mm;
+      background: #ffffff;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.16);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .header h1 {
+      margin: 0 0 2mm 0;
+      font-size: 15pt;
+      letter-spacing: 0.3px;
+    }
+    .header p {
+      margin: 0;
+      font-size: 9pt;
+      color: #555;
+    }
+    .divider {
+      border: 0;
+      border-top: 0.4mm solid #d0d0d0;
+      margin: 3.5mm 0 0 0;
+    }
+    .center-section {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin-top: 4mm;
+    }
+    .thumb-row {
+      display: flex;
+      justify-content: space-around;
+      align-items: flex-start;
+      margin-top: 4mm;
+    }
+    .marker-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .cut-box {
+      border: 0.45mm dashed #9e9e9e;
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    .cut-box.center-box {
+      width: 122mm;
+      height: 122mm;
+    }
+    .cut-box.thumb-box {
+      width: 62mm;
+      height: 62mm;
+    }
+    .top-label {
+      position: absolute;
+      top: 4mm;
+      font-size: 10pt;
+      font-weight: 700;
+      color: #333;
+      letter-spacing: 0.6px;
+    }
+    .marker-title {
+      margin-top: 2.5mm;
+      font-size: 10.5pt;
+      font-weight: 700;
+    }
+    .marker-sub {
+      margin-top: 1mm;
+      font-size: 8.5pt;
+      color: #555;
+      text-align: center;
+    }
+    .footer {
+      border-top: 0.4mm solid #d0d0d0;
+      padding-top: 3.5mm;
+      font-size: 8.5pt;
+      color: #444;
+      line-height: 1.5;
+    }
+    .footer strong { color: #191919; }
+    .ruler-row {
+      margin-top: 3.5mm;
+      display: flex;
+      align-items: center;
+      gap: 4mm;
+      font-size: 8.5pt;
+      font-weight: 600;
+    }
+    .ruler-bar {
+      width: 50mm;
+      height: 3mm;
+      background: #000000;
+    }
+    @media print {
+      html, body { background: #ffffff; }
+      .toolbar { display: none; }
+      .page { margin: 0; box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <span><strong>HandWheel A4 ArUco Sablonu</strong> — Yazdirirken Olcek: <strong>%100 (Gercek Boyut)</strong>, Kenar Bosluklari: <strong>Yok</strong> secin.</span>
+    <button onclick="window.print()">A4 Yazdir (Ctrl+P)</button>
+  </div>
+
+  <div class="page">
+    <div class="header">
+      <h1>HANDWHEEL - KOPUK DIREKSIYON ARUCO SABLONU (A4 / %100 OLCEK)</h1>
+      <p>DICT_4X4_50 &nbsp;|&nbsp; Mat A4 kagida %100 (Gercek Boyut) yazdirin &nbsp;|&nbsp; Uzerini parlak bantla kaplamayin</p>
+      <hr class="divider" />
+    </div>
+
+    <!-- ID 0: {181, 50} -> 1011 0101 / 0011 0010 -->
+    <div class="center-section">
+      <div class="marker-card">
+        <div class="cut-box center-box">
+          <div class="top-label">^ UST / TOP ^</div>
+          <svg width="90mm" height="90mm" viewBox="0 0 6 6" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">
+            <rect width="6" height="6" fill="#000000" />
+            <!-- Row 0: 1 0 1 1 -->
+            <rect x="1" y="1" width="1" height="1" fill="#ffffff" />
+            <rect x="3" y="1" width="1" height="1" fill="#ffffff" />
+            <rect x="4" y="1" width="1" height="1" fill="#ffffff" />
+            <!-- Row 1: 0 1 0 1 -->
+            <rect x="2" y="2" width="1" height="1" fill="#ffffff" />
+            <rect x="4" y="2" width="1" height="1" fill="#ffffff" />
+            <!-- Row 2: 0 0 1 1 -->
+            <rect x="3" y="3" width="1" height="1" fill="#ffffff" />
+            <rect x="4" y="3" width="1" height="1" fill="#ffffff" />
+            <!-- Row 3: 0 0 1 0 -->
+            <rect x="3" y="4" width="1" height="1" fill="#ffffff" />
+          </svg>
+        </div>
+        <div class="marker-title">ID 0 - MERKEZ DIREKSIYON (90 &times; 90 mm)</div>
+        <div class="marker-sub">Kopuk dairenin tam ortasina "UST / TOP" yukari bakacak sekilde yapistirin.</div>
+      </div>
+    </div>
+
+    <div class="thumb-row">
+      <!-- ID 1: {15, 154} -> 0000 1111 / 1001 1010 -->
+      <div class="marker-card">
+        <div class="cut-box thumb-box">
+          <svg width="38mm" height="38mm" viewBox="0 0 6 6" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">
+            <rect width="6" height="6" fill="#000000" />
+            <!-- Row 0: 0 0 0 0 -->
+            <!-- Row 1: 1 1 1 1 -->
+            <rect x="1" y="2" width="4" height="1" fill="#ffffff" />
+            <!-- Row 2: 1 0 0 1 -->
+            <rect x="1" y="3" width="1" height="1" fill="#ffffff" />
+            <rect x="4" y="3" width="1" height="1" fill="#ffffff" />
+            <!-- Row 3: 1 0 1 0 -->
+            <rect x="1" y="4" width="1" height="1" fill="#ffffff" />
+            <rect x="3" y="4" width="1" height="1" fill="#ffffff" />
+          </svg>
+        </div>
+        <div class="marker-title">ID 1 - SOL / FREN (38 &times; 38 mm)</div>
+        <div class="marker-sub">Sol basparmakla kapatinca FREN yapar.</div>
+      </div>
+
+      <!-- ID 2: {51, 45} -> 0011 0011 / 0010 1101 -->
+      <div class="marker-card">
+        <div class="cut-box thumb-box">
+          <svg width="38mm" height="38mm" viewBox="0 0 6 6" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">
+            <rect width="6" height="6" fill="#000000" />
+            <!-- Row 0: 0 0 1 1 -->
+            <rect x="3" y="1" width="2" height="1" fill="#ffffff" />
+            <!-- Row 1: 0 0 1 1 -->
+            <rect x="3" y="2" width="2" height="1" fill="#ffffff" />
+            <!-- Row 2: 0 0 1 0 -->
+            <rect x="3" y="3" width="1" height="1" fill="#ffffff" />
+            <!-- Row 3: 1 1 0 1 -->
+            <rect x="1" y="4" width="2" height="1" fill="#ffffff" />
+            <rect x="4" y="4" width="1" height="1" fill="#ffffff" />
+          </svg>
+        </div>
+        <div class="marker-title">ID 2 - SAG / GAZ (38 &times; 38 mm)</div>
+        <div class="marker-sub">Sag basparmakla kapatinca GAZ verir.</div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <strong>KURULUM VE BASKI NOTLARI:</strong><br />
+      1. Kesikli cizgilerden kesin; etiketlerin etrafindaki beyaz kenar boslugunu kesinlikle kesmeyin.<br />
+      2. ID 0 etiketini 25-32 cm capindaki kopuk/mukavva dairenin tam ortasina yapistirin.<br />
+      3. Istege bagli: ID 1 (sol) ve ID 2 (sag) etiketlerini basparmak hizaniza yapistirin (klavye/pedal kullanacaksaniz gerekmez).<br />
+      4. Dogrulama: Asagidaki siyah olcek cubugu cetvelle tam <strong>50 mm (5.0 cm)</strong> olmalidir.
+      <div class="ruler-row">
+        <div class="ruler-bar"></div>
+        <span>50 mm (5.0 cm) Olcek Kontrol Cubugu</span>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

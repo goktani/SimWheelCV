@@ -1,230 +1,132 @@
-# HandWheel
+# FoamWheel (Webcam & ArUco Virtual Steering Wheel for ETS 2 & Sim Racing)
 
-HandWheel is a Windows desktop application that turns a standard webcam into a
-virtual steering wheel. It tracks both hands with MediaPipe, calculates a
-steering value from the angle between the palms, recognizes driving gestures,
-and sends the resulting controls to games through vJoy.
+**FoamWheel** turns a standard webcam and a lightweight circular foam/cardboard disk into a low-latency virtual steering wheel for Windows games via **vJoy** — tailored especially for **Euro Truck Simulator 2 (ETS 2)** and racing sims like **F1**.
 
-The project currently includes a live camera preview, hand landmark overlay,
-gesture stabilization, manual axis testing, and a native vJoy output adapter.
+It supports both **ArUco Foam Wheel tracking** (single- or two-handed, multi-turn up to `±450°`) and **MediaPipe two-hand tracking**, plus **Hybrid Cab Gestures** (Cruise Control, Horn, Turn Signals, Wipers) and **zero-dependency Head Look Tracking** (`vJoy RX` axis) for looking left and right at intersections.
+
+> **Attribution & Inspiration:** This project is built upon and inspired by the open-source [HandWheel](https://github.com/enesmuzaffer22/HandWheel) project by [@enesmuzaffer22](https://github.com/enesmuzaffer22), extended with ArUco physical wheel tracking, multi-turn angle unwrapping, ETS 2 driving profiles, smooth pedal ramping, hybrid hand-gesture cab buttons, head-look tracking, and a printable A4 marker sheet.
+
+---
 
 ## Features
 
-- Real-time two-hand tracking with MediaPipe Hand Landmarker
-- Low-latency webcam capture at a requested `640x480 / 30 FPS`
-- Steering calculated from the angle between both palm centers
-- Stable hand identity when the hands cross the vertical axis
-- Gesture-based throttle, brake, and coast controls
-- Five-frame gesture stabilization to reduce accidental state changes
-- Automatic neutral output when two hands are no longer detected
-- Live steering, throttle, brake, FPS, gesture, and state indicators
-- Direct vJoy integration without a `pyvjoy` dependency
-- Manual vJoy axis controls for diagnostics
-- Unit tests for control state, steering geometry, gesture priority, and vJoy
-  scaling
+- **Dual Tracking Modes (switchable live in the UI):**
+  - **Foam Wheel Mode (ArUco `DICT_4X4_50`):** Tracks a printed `90×90 mm` center marker (`ID 0`) on any 25–32 cm foam/cardboard disk. Works one-handed or two-handed with continuous multi-turn rotation (`±90°` to `±450°`).
+  - **Hand Tracking Mode (MediaPipe):** Real-time two-hand steering and gesture control with no physical prop required.
+- **ETS 2 & F1 Driving Profiles:**
+  - **ETS 2 (Truck):** `±360°` (adjustable up to `±450°` / 900° lock-to-lock), `4.0°` deadzone, `0.45` smoothing, `1.50` curve, and `0.40 s` smooth throttle/brake ramp.
+  - **F1 / Racing:** `±180°`, `2.0°` deadzone, `0.25` smoothing, `1.20` curve, instant pedal response.
+- **Steering Signal Conditioning:**
+  - Adjustable steering range, deadzone, non-linear sensitivity curve, EMA smoothing, one-click center calibration (**Merkezi Sifirla**), and a `200 ms` tracking-loss grace period with smooth neutral decay.
+- **Optional Thumb-Covered Pedal Markers (ArUco):**
+  - Left thumb covers `ID 1` → **Brake**; right thumb covers `ID 2` → **Throttle**.
+  - Automatic safety arming (each pedal activates only after the camera sees it once) + UI toggle for steering-only mode when using keyboard or physical pedals.
+- **Hybrid Mode (ArUco Wheel + Free-Hand Cab Gestures → vJoy Buttons 1–5):**
+  - Steer with one hand on the foam wheel and trigger ETS 2 cab controls with the other hand:
+    - ✌️ **Peace sign (2 fingers):** `Button 1` — Cruise Control
+    - ✋ **Open palm (4–5 fingers):** `Button 2` — Horn / High-beam flash (hold)
+    - 👈 **Index pointing left:** `Button 3` — Left Turn Signal
+    - 👉 **Index pointing right:** `Button 4` — Right Turn Signal
+    - 🤟 **3 fingers:** `Button 5` — Wipers / Hazards
+- **Head Look Tracking (`vJoy RX`):**
+  - Uses OpenCV's built-in face cascade (no extra model download) to look left/right inside the truck cabin at intersections.
+- **Ready-to-Print A4 ArUco Marker Sheet:**
+  - Included in `assets/handwheel_aruco_a4.html` (exact-mm vector SVG) and `assets/handwheel_aruco_a4.png` (300 DPI), or regenerate anytime via CLI or GUI.
+- **Native Windows vJoy Output:**
+  - Direct `ctypes` integration with `vJoyInterface.dll` (no `pyvjoy` dependency).
 
-## Gesture Controls
-
-| Gesture | Control |
-| --- | --- |
-| Thumb extended | Full throttle |
-| Closed fist | Full brake |
-| Index finger extended | Coast |
-
-If different gestures are detected at the same time, the priority is:
-
-```text
-BRAKE > THROTTLE > COAST
-```
-
-Steering is available only while two hands are detected. Losing either hand
-returns steering, throttle, and brake to neutral for safety.
-
-## Steering Model
-
-The line between the two palm centers represents the steering wheel angle.
-The current response is linear:
-
-| Hand angle | Steering output |
-| ---: | ---: |
-| `0 degrees` | `0.00` |
-| `45 degrees` | `0.60` |
-| `60 degrees` | `0.80` |
-| `75 degrees` | `1.00` |
-
-Angles greater than `75 degrees` are clamped to full steering. Negative angles
-produce equivalent left steering values.
+---
 
 ## Requirements
 
 - Windows 10 or Windows 11
 - Python 3.11 or newer
-- A webcam
-- vJoy installed and enabled
-- vJoy device 1 configured with the X, Y, and Z axes
+- A standard webcam
+- [vJoy](https://github.com/shauleiz/vJoy) installed and enabled
 
-The application uses the following mapping:
+---
 
-| vJoy axis | HandWheel control | Axis type |
+## vJoy Configuration
+
+Open **Configure vJoy** and configure **Device 1** as follows:
+
+| Setting | Required / Optional | Purpose |
 | --- | --- | --- |
-| X | Steering | Centered, `-1.0` to `1.0` |
-| Y | Throttle | Normal, `0.0` to `1.0` |
-| Z | Brake | Normal, `0.0` to `1.0` |
+| **X Axis** | Required | Steering (`-1.0` to `+1.0`) |
+| **Y Axis** | Required | Throttle (`0.0` to `1.0`) |
+| **Z Axis** | Required | Brake (`0.0` to `1.0`) |
+| **RX Axis** | Optional (Recommended for ETS 2) | Head Look Left/Right (`-1.0` to `+1.0`) |
+| **Number of Buttons: `8`** | Optional (Recommended for ETS 2) | Hybrid Cab Gestures (`Buttons 1–5`) |
 
-## Installation
+Verify the virtual controller in Windows with `Win + R` → `joy.cpl`.
+The DLL is expected at `C:\Program Files\vJoy\x64\vJoyInterface.dll`.
 
-Clone or open the repository, then create a virtual environment from
-PowerShell:
+---
+
+## Foam Wheel Setup (ArUco)
+
+1. Open `assets/handwheel_aruco_a4.html` in Chrome/Edge (or print `assets/handwheel_aruco_a4.png`) at **100% (Actual Size)** on **matte A4 paper** with **Margins: None**.
+2. Verify the `50 mm` scale bar at the bottom with a ruler.
+3. Cut along the dashed lines (keep the white border around each marker) and **do not cover markers with glossy tape**.
+4. Tape **ID 0 (`90×90 mm`)** to the center of a lightweight 25–32 cm foam or cardboard disk with `^ UST / TOP ^` pointing up.
+5. *(Optional)* Tape **ID 1 (`38×38 mm`)** near your left thumb for Brake and **ID 2 (`38×38 mm`)** near your right thumb for Throttle.
+
+---
+
+## Installation & Running
 
 ```powershell
-cd D:\Repos\HandWheel
+git clone https://github.com/<your-username>/<your-repo-name>.git
+cd <your-repo-name>
+
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
 .\.venv\Scripts\python.exe -m pip install -e .
 ```
 
-The MediaPipe hand model must exist at:
-
-```text
-models/hand_landmarker.task
-```
-
-The model is already included in the current development workspace.
-
-## vJoy Configuration
-
-Open **Configure vJoy** and configure device 1 with:
-
-- X axis enabled
-- Y axis enabled
-- Z axis enabled
-- Device enabled
-
-Open the Windows game controller panel to verify the device:
+Start the desktop app:
 
 ```powershell
-joy.cpl
-```
-
-The vJoy interface DLL is expected at:
-
-```text
-C:\Program Files\vJoy\x64\vJoyInterface.dll
-```
-
-## Running the Application
-
-From PowerShell:
-
-```powershell
-cd D:\Repos\HandWheel
 .\run_handwheel.ps1
 ```
 
-If PowerShell blocks local scripts:
+*(If PowerShell blocks local scripts: `powershell -ExecutionPolicy Bypass -File .\run_handwheel.ps1`)*
 
-```powershell
-powershell -ExecutionPolicy Bypass -File D:\Repos\HandWheel\run_handwheel.ps1
-```
+1. Select **Kopuk Direksiyon (ArUco)** and the **ETS 2 (Tir)** profile.
+2. Hold your wheel straight, look at the monitor, and click **Merkezi Sifirla** (Calibrate Center).
+3. Click **vJoy'a Baglan** (Connect to vJoy) before launching your game.
 
-The camera starts automatically. Click **vJoy'a Baglan** (**Connect to vJoy**)
-before starting a game. Camera controls are sent to vJoy only while the device
-is connected from the application.
+### ETS 2 In-Game Bindings
 
-## vJoy Diagnostics
+- **Steering Axis:** `vJoy X`
+- **Acceleration Axis:** `vJoy Y`
+- **Brake Axis:** `vJoy Z`
+- **Look Left–Right Axis:** `vJoy RX`
+- **Keys & Buttons:** Cruise Control → `Button 1`, Horn → `Button 2`, Left Indicator → `Button 3`, Right Indicator → `Button 4`, Wipers/Hazards → `Button 5`
 
-Check whether vJoy device 1 is available:
+---
+
+## CLI Utilities & Tests
 
 ```powershell
 $env:PYTHONPATH = "$PWD\src"
+
+# Check vJoy status
 .\.venv\Scripts\python.exe -m handwheel.cli status
-```
 
-Run a short X/Y/Z axis test:
-
-```powershell
-$env:PYTHONPATH = "$PWD\src"
+# Run X/Y/Z axis sweep test
 .\.venv\Scripts\python.exe -m handwheel.cli test --delay 1
-```
 
-Keep the vJoy Monitor or Windows game controller properties open while running
-the test. All axes return to neutral when it finishes.
+# Regenerate printable A4 ArUco marker sheet
+.\.venv\Scripts\python.exe -m handwheel.cli markers
 
-## Tested Games
-
-HandWheel has been tested with:
-
-- EA SPORTS F1 25
-- Euro Truck Simulator 2
-
-Other games that support DirectInput controllers may also work, but have not
-yet been verified.
-
-## Tests
-
-The test suite does not require an active vJoy device or webcam:
-
-```powershell
-$env:PYTHONPATH = "$PWD\src"
-$env:MPLCONFIGDIR = "$PWD\.cache\matplotlib"
+# Run unit tests (no webcam or vJoy required)
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-## Project Structure
+---
 
-```text
-HandWheel/
-|-- models/
-|   `-- hand_landmarker.task
-|-- src/handwheel/
-|   |-- app.py                 # Tkinter GUI and camera pipeline
-|   |-- controls.py            # Control frames and gesture stabilization
-|   |-- tracking.py            # MediaPipe tracking, gestures, and geometry
-|   `-- outputs/
-|       |-- base.py            # Output protocol
-|       `-- vjoy.py            # Native vJoy DLL adapter
-|-- tests/
-|-- docs/
-|-- pyproject.toml
-`-- run_handwheel.ps1
-```
+## Credits & License
 
-## Troubleshooting
-
-### Camera is slow
-
-Close other applications using the webcam. HandWheel requests MJPG capture at
-`640x480 / 30 FPS`, but the actual rate depends on the camera and USB link.
-
-### Camera cannot be opened
-
-Check Windows camera privacy permissions and close applications such as Teams,
-Discord, OBS, or a browser tab that may own the camera.
-
-### vJoy device is busy
-
-Close other software that has acquired the same vJoy device, then restart
-HandWheel. Device 1 must report `free` before the application connects.
-
-### MediaPipe model is missing
-
-Confirm that `models/hand_landmarker.task` exists. Hand tracking cannot start
-without this file.
-
-### Gestures change unexpectedly
-
-Keep the palm facing the camera and make each gesture clearly. The classifier
-uses finger joint geometry and a short temporal majority filter, but poor
-lighting or partial occlusion can still affect recognition.
-
-## Current Status
-
-HandWheel is an early functional prototype. Steering and gesture controls are
-usable, but calibration profiles, adjustable sensitivity, analog pedal
-gestures, packaged releases, and broader game compatibility still need further
-development and testing.
-
-## Open Source and License
-
-HandWheel is an open-source project. The source code may be freely used,
-modified, and distributed, including for personal and commercial projects.
+- Original inspiration and base project: **[enesmuzaffer22/HandWheel](https://github.com/enesmuzaffer22/HandWheel)** (open-source, freely usable, modifiable, and distributable).
+- You are free to use, modify, and share this project for personal or commercial purposes.
